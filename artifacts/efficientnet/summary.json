@@ -1,0 +1,92 @@
+{
+  "EfficientNetB0": {
+    "test_accuracy": 0.9565217391304348,
+    "loss": 0.1225418969988823,
+    "test_samples": 667,
+    "epochs_run": 40,
+    "fine_tuned_layers": 20,
+    "precision_macro": 0.9513665015967048,
+    "recall_macro": 0.9185400551983676,
+    "f1_macro": 0.9329763983613946,
+    "expected_calibration_error": 0.007774135385496149,
+    "rejection_rate": 0.8800599700149925,
+    "inference_latency_seconds": 0.23402774333953857,
+    "model_size_mb": 40.27631759643555,
+    "class_distribution": {
+      "Calculus": 90,
+      "Dental Caries": 38,
+      "Gingivitis": 247,
+      "Hypodontia": 243,
+      "Mouth Ulcer": 49
+    },
+    "per_class_metrics": {
+      "Calculus": {
+        "precision": 0.9647058823529412,
+        "recall": 0.9111111111111111,
+        "f1_score": 0.9371428571428572,
+        "support": 90
+      },
+      "Dental Caries": {
+        "precision": 0.9354838709677419,
+        "recall": 0.7631578947368421,
+        "f1_score": 0.8405797101449275,
+        "support": 38
+      },
+      "Gingivitis": {
+        "precision": 0.9450980392156862,
+        "recall": 0.9757085020242915,
+        "f1_score": 0.9601593625498008,
+        "support": 247
+      },
+      "Hypodontia": {
+        "precision": 0.9715447154471545,
+        "recall": 0.9835390946502057,
+        "f1_score": 0.9775051124744376,
+        "support": 243
+      },
+      "Mouth Ulcer": {
+        "precision": 0.94,
+        "recall": 0.9591836734693877,
+        "f1_score": 0.9494949494949495,
+        "support": 49
+      }
+    },
+    "confusion_matrix": [
+      [
+        82,
+        0,
+        7,
+        1,
+        0
+      ],
+      [
+        1,
+        29,
+        4,
+        2,
+        2
+      ],
+      [
+        2,
+        1,
+        241,
+        3,
+        0
+      ],
+      [
+        0,
+        0,
+        3,
+        239,
+        1
+      ],
+      [
+        0,
+        1,
+        0,
+        1,
+        47
+      ]
+    ]
+  }
+}

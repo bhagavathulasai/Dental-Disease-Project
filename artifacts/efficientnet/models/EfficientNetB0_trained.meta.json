@@ -1,0 +1,45 @@
+{
+  "model_name": "EfficientNetB0",
+  "class_names": [
+    "Calculus",
+    "Dental Caries",
+    "Gingivitis",
+    "Hypodontia",
+    "Mouth Ulcer"
+  ],
+  "image_size": [
+    128,
+    128
+  ],
+  "preprocessing": "rgb_float_0_1",
+  "trained_at": "2026-12-23T09:37:40.528868+00:00",
+  "metrics": {
+    "test_accuracy": 0.9565217391304348,
+    "f1_macro": 0.9329763983613946,
+    "precision_macro": 0.9513665015967048,
+    "recall_macro": 0.9185400551983676
+  },
+  "test_samples": 667,
+  "dataset": {
+    "total_files": 5381,
+    "deduplicated": true,
+    "unique_images": 3726,
+    "duplicate_copies_removed": 1655,
+    "conflicting_label_images_removed": 393,
+    "conflicting_by_class": {
+      "Calculus": 380,
+      "Gingivitis": 380,
+      "Hypodontia": 28,
+      "Dental Caries": 10,
+      "Mouth Ulcer": 1
+    },
+    "images_per_class": {
+      "Calculus": 449,
+      "Dental Caries": 191,
+      "Gingivitis": 1236,
+      "Hypodontia": 1215,
+      "Mouth Ulcer": 242
+    },
+    "unreadable_files": 0
+  }
+}

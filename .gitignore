@@ -1,0 +1,44 @@
+# Python virtual environment
+venv/
+.venv/
+env/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Python cache
+__pycache__/
+*.pyc
+.coverage
+htmlcov/
+
+# Model files
+*.h5
+*.keras
+*.pth
+*.pt
+*.onnx
+
+# Uploaded images and local data
+static/uploads/*
+storage/uploads/*
+storage/secure/*
+uploads/*
+
+# Deploy bundles and logs (model binaries are covered by *.keras above)
+dist/
+*.log
+models/*
+!models/.gitkeep
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# VS Code settings
+.vscode/
+
+# System files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DentalVision AI: oral image classifier (educational demo)</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦷</text></svg>">
+  <style>
+    :root {
+      --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #5d6676; --line: #e2e6ec;
+      --accent: #1f6feb; --accent-ink: #ffffff; --warn-bg: #fff6e0; --warn-line: #f0c36d;
+      --err-bg: #fdecec; --err-line: #e8a3a3; --bar: #1f6feb; --bar-bg: #e8eef8;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #12151b; --card: #1a1f27; --text: #e7eaf0; --muted: #9aa3b2; --line: #2b323d;
+        --accent: #4c8dff; --warn-bg: #2d2615; --warn-line: #7a6227;
+        --err-bg: #2e1b1b; --err-line: #7a3a3a; --bar: #4c8dff; --bar-bg: #263042;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    main { max-width: 760px; margin: 0 auto; padding: 32px 20px 48px; }
+    h1 { font-size: 1.7rem; margin: 0 0 4px; }
+    .tagline { color: var(--muted); margin: 0 0 24px; }
+    .card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+      padding: 20px; margin-bottom: 16px;
+    }
+    .notice { background: var(--warn-bg); border-color: var(--warn-line); }
+    .notice h2 { font-size: 1rem; margin: 0 0 6px; }
+    .notice ul { margin: 0; padding-left: 20px; }
+    .drop {
+      border: 2px dashed var(--line); border-radius: 10px; padding: 28px; text-align: center;
+      cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .drop:hover, .drop.drag { border-color: var(--accent); }
+    .drop:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .drop p { margin: 4px 0; }
+    .drop .hint { color: var(--muted); font-size: .9rem; }
+    #preview { display: none; max-width: 100%; max-height: 320px; border-radius: 8px; margin: 0 auto 8px; }
+    .consent { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; }
+    .consent input { margin-top: 5px; width: 18px; height: 18px; flex: none; }
+    button {
+      margin-top: 18px; background: var(--accent); color: var(--accent-ink); border: 0;
+      border-radius: 8px; padding: 10px 22px; font: inherit; font-weight: 600; cursor: pointer;
+    }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .status { color: var(--muted); font-size: .9rem; margin: 12px 0 0; }
+    .error { background: var(--err-bg); border-color: var(--err-line); }
+    .result-label { font-size: 1.5rem; font-weight: 700; margin: 0; }
+    .muted { color: var(--muted); }
+    .warn { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 8px; padding: 8px 12px; margin: 12px 0 0; }
+    .bars { margin-top: 16px; display: grid; grid-template-columns: max-content 1fr 3.5em; gap: 8px 12px; align-items: center; }
+    .bar { background: var(--bar-bg); border-radius: 4px; height: 12px; overflow: hidden; }
+    .bar span { display: block; height: 100%; background: var(--bar); }
+    .pct { text-align: right; font-variant-numeric: tabular-nums; }
+    footer { color: var(--muted); font-size: .9rem; margin-top: 24px; }
+    .hidden { display: none !important; }
+    .spinner {
+      display: inline-block; width: 1em; height: 1em; border: 2px solid currentColor;
+      border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite;
+      vertical-align: -2px; margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>🦷 DentalVision AI</h1>
+  <p class="tagline">Choose a photo of teeth or the inside of a mouth. A model suggests which of five
+    conditions it most resembles: calculus, dental caries, gingivitis, hypodontia or mouth ulcer.</p>
+
+  <section class="card notice" aria-labelledby="notice-title">
+    <h2 id="notice-title">Read this first</h2>
+    <ul>
+      <li><strong>Not a diagnosis.</strong> This is a student research prototype. Its answers can be
+        wrong. See a dentist about any concern.</li>
+      <li><strong>Your photo stays on your device.</strong> The model runs inside your browser; the
+        image is not uploaded anywhere.</li>
+      <li><strong>Only use close-up photos of teeth or gums.</strong> The model always picks one of the
+        five conditions, even for unrelated pictures, so other photos give meaningless results.</li>
+    </ul>
+  </section>
+
+  <form id="form" class="card" novalidate>
+    <div id="drop" class="drop" tabindex="0" role="button" aria-label="Choose an image">
+      <img id="preview" alt="Selected image preview">
+      <p id="drop-text"><strong>Click to choose an image</strong> or drag it here</p>
+      <p class="hint" id="drop-hint">JPG, PNG, BMP or WEBP, up to 15 MB</p>
+    </div>
+    <input id="file" type="file" accept=".jpg,.jpeg,.png,.bmp,.webp,image/*" class="hidden">
+
+    <label class="consent">
+      <input id="consent" type="checkbox">
+      <span>I understand this is not medical advice.</span>
+    </label>
+
+    <button id="submit" type="submit" disabled>Analyse image</button>
+    <p class="status" id="status" aria-live="polite">Loading the model…</p>
+  </form>
+
+  <section id="error" class="card error hidden" role="alert"></section>
+
+  <section id="result" class="card hidden" aria-live="polite">
+    <p class="muted" style="margin:0">Most similar to</p>
+    <p class="result-label" id="result-label"></p>
+    <p class="muted" id="result-confidence" style="margin:4px 0 0"></p>
+    <p class="warn hidden" id="result-low">The model is not confident about this image. Treat the
+      result as a guess.</p>
+    <div class="bars" id="bars"></div>
+    <p class="muted" style="margin:16px 0 0;font-size:.9rem">Educational prototype only. Not a
+      medical diagnosis.</p>
+  </section>
+
+  <footer>
+    <p id="model-info"></p>
+  </footer>
+</main>
+
+<script type="module">
+import { loadModel, classify } from "./classifier.js";
+
+const MAX_MB = 15;
+const $ = (id) => document.getElementById(id);
+const fileInput = $("file"), drop = $("drop"), preview = $("preview"), submit = $("submit");
+const consent = $("consent"), status = $("status");
+let selectedFile = null, modelReady = false;
+
+function show(el, on) { el.classList.toggle("hidden", !on); }
+function setError(message) { $("error").textContent = message || ""; show($("error"), !!message); }
+function pct(x) { return (x * 100).toFixed(1) + "%"; }
+function refreshButton() { submit.disabled = !(selectedFile && consent.checked && modelReady); }
+
+function pickFile(file) {
+  setError("");
+  show($("result"), false);
+  if (!file) return;
+  if (!/\.(jpe?g|png|bmp|webp)$/i.test(file.name)) {
+    setError("Please choose a JPG, PNG, BMP or WEBP image."); return;
+  }
+  if (file.size > MAX_MB * 1024 * 1024) {
+    setError(`That file is larger than ${MAX_MB} MB.`); return;
+  }
+  selectedFile = file;
+  if (preview.src) URL.revokeObjectURL(preview.src);
+  preview.src = URL.createObjectURL(file);
+  preview.style.display = "block";
+  $("drop-text").textContent = file.name;
+  $("drop-hint").textContent = "Click to choose a different image";
+  refreshButton();
+}
+
+drop.addEventListener("click", () => fileInput.click());
+drop.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
+});
+fileInput.addEventListener("change", () => pickFile(fileInput.files[0]));
+["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => {
+  e.preventDefault(); drop.classList.add("drag");
+}));
+["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => {
+  e.preventDefault(); drop.classList.remove("drag");
+}));
+drop.addEventListener("drop", (e) => pickFile(e.dataTransfer.files[0]));
+consent.addEventListener("change", refreshButton);
+
+function renderResult(result) {
+  $("result-label").textContent = result.label;
+  $("result-confidence").textContent = `Confidence: ${pct(result.confidence)}`;
+  show($("result-low"), result.lowConfidence);
+  const bars = $("bars");
+  bars.replaceChildren();
+  Object.entries(result.probabilities)
+    .sort((a, b) => b[1] - a[1])
+    .forEach(([name, p]) => {
+      const label = document.createElement("span"); label.textContent = name;
+      const bar = document.createElement("div"); bar.className = "bar";
+      bar.setAttribute("role", "img"); bar.setAttribute("aria-label", `${name} ${pct(p)}`);
+      const fill = document.createElement("span"); fill.style.width = pct(p); bar.append(fill);
+      const value = document.createElement("span"); value.className = "pct"; value.textContent = pct(p);
+      bars.append(label, bar, value);
+    });
+  show($("result"), true);
+}
+
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (submit.disabled) return;
+  setError(""); show($("result"), false);
+  const original = submit.textContent;
+  submit.disabled = true;
+  submit.innerHTML = '<span class="spinner" aria-hidden="true"></span>Analysing…';
+  try {
+    renderResult(await classify(selectedFile));
+  } catch (err) {
+    console.error(err);
+    setError("This image could not be read. Try a different JPG or PNG file.");
+  } finally {
+    submit.textContent = original;
+    refreshButton();
+  }
+});
+
+try {
+  const info = await loadModel((fraction) => {
+    status.textContent = `Loading the model… ${Math.round(fraction * 100)}%`;
+  });
+  modelReady = true;
+  status.textContent = "Model ready. Choose an image.";
+  const m = info.metrics || {};
+  if (typeof m.test_accuracy === "number") {
+    $("model-info").textContent =
+      `Model: ${info.model_name}. Test accuracy ${pct(m.test_accuracy)}, macro F1 ` +
+      `${pct(m.f1_macro)} on ${info.test_samples} held-out test images.`;
+  }
+} catch (err) {
+  console.error(err);
+  status.textContent = "";
+  setError("The model could not be loaded. Refresh the page, or try a recent version of Chrome, Edge, Firefox or Safari.");
+}
+refreshButton();
+</script>
+</body>
+</html>

@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DentalVision AI: oral image classifier (educational demo)</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦷</text></svg>">
+  <style>
+    :root {
+      --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #5d6676; --line: #e2e6ec;
+      --accent: #1f6feb; --accent-ink: #ffffff; --warn-bg: #fff6e0; --warn-line: #f0c36d;
+      --err-bg: #fdecec; --err-line: #e8a3a3; --bar: #1f6feb; --bar-bg: #e8eef8;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #12151b; --card: #1a1f27; --text: #e7eaf0; --muted: #9aa3b2; --line: #2b323d;
+        --accent: #4c8dff; --warn-bg: #2d2615; --warn-line: #7a6227;
+        --err-bg: #2e1b1b; --err-line: #7a3a3a; --bar: #4c8dff; --bar-bg: #263042;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    main { max-width: 760px; margin: 0 auto; padding: 32px 20px 48px; }
+    h1 { font-size: 1.7rem; margin: 0 0 4px; }
+    .tagline { color: var(--muted); margin: 0 0 24px; }
+    .card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+      padding: 20px; margin-bottom: 16px;
+    }
+    .notice { background: var(--warn-bg); border-color: var(--warn-line); }
+    .notice h2 { font-size: 1rem; margin: 0 0 6px; }
+    .notice ul { margin: 0; padding-left: 20px; }
+    .drop {
+      border: 2px dashed var(--line); border-radius: 10px; padding: 28px; text-align: center;
+      cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .drop:hover, .drop.drag { border-color: var(--accent); }
+    .drop:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .drop p { margin: 4px 0; }
+    .drop .hint { color: var(--muted); font-size: .9rem; }
+    #preview { display: none; max-width: 100%; max-height: 320px; border-radius: 8px; margin: 0 auto 8px; }
+    label { display: block; }
+    .field { margin-top: 16px; }
+    .field input[type=password], .field input[type=text] {
+      width: 100%; max-width: 320px; padding: 8px 10px; border: 1px solid var(--line);
+      border-radius: 8px; background: var(--bg); color: var(--text); font: inherit;
+    }
+    .consent { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; }
+    .consent input { margin-top: 5px; width: 18px; height: 18px; flex: none; }
+    button {
+      margin-top: 18px; background: var(--accent); color: var(--accent-ink); border: 0;
+      border-radius: 8px; padding: 10px 22px; font: inherit; font-weight: 600; cursor: pointer;
+    }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .error { background: var(--err-bg); border-color: var(--err-line); }
+    .result-label { font-size: 1.5rem; font-weight: 700; margin: 0; }
+    .muted { color: var(--muted); }
+    .warn { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 8px; padding: 8px 12px; margin: 12px 0 0; }
+    .bars { margin-top: 16px; display: grid; grid-template-columns: max-content 1fr 3.5em; gap: 8px 12px; align-items: center; }
+    .bar { background: var(--bar-bg); border-radius: 4px; height: 12px; overflow: hidden; }
+    .bar span { display: block; height: 100%; background: var(--bar); }
+    .pct { text-align: right; font-variant-numeric: tabular-nums; }
+    footer { color: var(--muted); font-size: .9rem; margin-top: 24px; }
+    footer a { color: var(--accent); }
+    .hidden { display: none !important; }
+    .spinner {
+      display: inline-block; width: 1em; height: 1em; border: 2px solid currentColor;
+      border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite;
+      vertical-align: -2px; margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>🦷 DentalVision AI</h1>
+  <p class="tagline">Upload a photo of teeth or the inside of a mouth. A model suggests which of five
+    conditions it most resembles: calculus, dental caries, gingivitis, hypodontia or mouth ulcer.</p>
+
+  <section class="card notice" aria-labelledby="notice-title">
+    <h2 id="notice-title">Read this first</h2>
+    <ul>
+      <li><strong>Not a diagnosis.</strong> This is a student research prototype. Its answers can be
+        wrong. See a dentist about any concern.</li>
+      <li><span id="groq-note"><strong>Your photo is sent to a third-party AI service (Groq)</strong>
+        to check that it shows teeth. Location and camera details are removed first.</span>
+        <span id="storage-note">Photos are not saved on this server.</span></li>
+      <li><strong>Do not upload photos of patients</strong> or anything that identifies a person.</li>
+    </ul>
+  </section>
+
+  <section id="model-warning" class="card error hidden" role="alert"></section>
+
+  <form id="form" class="card" novalidate>
+    <div id="drop" class="drop" tabindex="0" role="button" aria-label="Choose an image to upload">
+      <img id="preview" alt="Selected image preview">
+      <p id="drop-text"><strong>Click to choose an image</strong> or drag it here</p>
+      <p class="hint" id="drop-hint">JPG, PNG, BMP or WEBP, up to 8 MB</p>
+    </div>
+    <input id="file" type="file" accept=".jpg,.jpeg,.png,.bmp,.webp,image/*" class="hidden">
+
+    <div id="code-field" class="field hidden">
+      <label for="code">Access code</label>
+      <input id="code" type="password" autocomplete="off" placeholder="Code you were given">
+    </div>
+
+    <label class="consent">
+      <input id="consent" type="checkbox">
+      <span>I understand this is not medical advice and the photo is not of an identifiable
+        patient<span id="groq-consent">, and that it will be sent to Groq for an automated
+        check</span>.</span>
+    </label>
+
+    <button id="submit" type="submit" disabled>Analyse image</button>
+  </form>
+
+  <section id="error" class="card error hidden" role="alert"></section>
+
+  <section id="result" class="card hidden" aria-live="polite">
+    <p class="muted" style="margin:0">Most similar to</p>
+    <p class="result-label" id="result-label"></p>
+    <p class="muted" id="result-confidence" style="margin:4px 0 0"></p>
+    <p class="warn hidden" id="result-low">The model is not confident about this image. Treat the
+      result as a guess.</p>
+    <div class="bars" id="bars"></div>
+    <p class="muted" style="margin:16px 0 0;font-size:.9rem">Educational prototype only. Not a
+      medical diagnosis.</p>
+  </section>
+
+  <footer>
+    <p id="model-info">Loading model information…</p>
+    <p>Developers: <a href="/docs">API documentation</a></p>
+  </footer>
+</main>
+
+<script>
+(() => {
+  const API = "/api/v1";
+  const $ = (id) => document.getElementById(id);
+  const fileInput = $("file"), drop = $("drop"), preview = $("preview"), submit = $("submit");
+  const consent = $("consent"), codeInput = $("code");
+  let selectedFile = null, maxMb = 8, authRequired = false, modelReady = false;
+
+  codeInput.value = sessionStorage.getItem("dv-access-code") || "";
+
+  function show(el, on) { el.classList.toggle("hidden", !on); }
+  function setError(message) { $("error").textContent = message || ""; show($("error"), !!message); }
+  function pct(x) { return (x * 100).toFixed(1) + "%"; }
+  function refreshButton() {
+    submit.disabled = !(selectedFile && consent.checked && modelReady &&
+      (!authRequired || codeInput.value.trim()));
+  }
+
+  function pickFile(file) {
+    setError("");
+    show($("result"), false);
+    if (!file) return;
+    if (!/\.(jpe?g|png|bmp|webp)$/i.test(file.name)) {
+      setError("Please choose a JPG, PNG, BMP or WEBP image."); return;
+    }
+    if (file.size > maxMb * 1024 * 1024) {
+      setError(`That file is larger than ${maxMb} MB.`); return;
+    }
+    selectedFile = file;
+    if (preview.src) URL.revokeObjectURL(preview.src);
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = "block";
+    $("drop-text").textContent = file.name;
+    $("drop-hint").textContent = "Click to choose a different image";
+    refreshButton();
+  }
+
+  drop.addEventListener("click", () => fileInput.click());
+  drop.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
+  });
+  fileInput.addEventListener("change", () => pickFile(fileInput.files[0]));
+  ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => {
+    e.preventDefault(); drop.classList.add("drag");
+  }));
+  ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => {
+    e.preventDefault(); drop.classList.remove("drag");
+  }));
+  drop.addEventListener("drop", (e) => pickFile(e.dataTransfer.files[0]));
+  consent.addEventListener("change", refreshButton);
+  codeInput.addEventListener("input", refreshButton);
+
+  function renderResult(data) {
+    $("result-label").textContent = data.label;
+    $("result-confidence").textContent = `Confidence: ${pct(data.confidence_score)}`;
+    show($("result-low"), !!data.low_confidence);
+    const bars = $("bars");
+    bars.replaceChildren();
+    Object.entries(data.probabilities || {})
+      .sort((a, b) => b[1] - a[1])
+      .forEach(([name, p]) => {
+        const label = document.createElement("span"); label.textContent = name;
+        const bar = document.createElement("div"); bar.className = "bar";
+        bar.setAttribute("role", "img"); bar.setAttribute("aria-label", `${name} ${pct(p)}`);
+        const fill = document.createElement("span"); fill.style.width = pct(p); bar.append(fill);
+        const value = document.createElement("span"); value.className = "pct"; value.textContent = pct(p);
+        bars.append(label, bar, value);
+      });
+    show($("result"), true);
+  }
+
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (submit.disabled) return;
+    setError(""); show($("result"), false);
+    const original = submit.textContent;
+    submit.disabled = true;
+    submit.innerHTML = '<span class="spinner" aria-hidden="true"></span>Analysing…';
+    try {
+      const body = new FormData(); body.append("file", selectedFile);
+      const headers = {};
+      const code = codeInput.value.trim();
+      if (code) { headers["X-Access-Code"] = code; sessionStorage.setItem("dv-access-code", code); }
+      const response = await fetch(`${API}/predictions`, { method: "POST", body, headers });
+      let data = {};
+      try { data = await response.json(); } catch { /* non-JSON error */ }
+      if (!response.ok) {
+        const detail = typeof data.detail === "string" ? data.detail : "The request could not be completed.";
+        if (response.status === 401) sessionStorage.removeItem("dv-access-code");
+        setError(detail);
+        return;
+      }
+      renderResult(data);
+    } catch {
+      setError("Could not reach the server. Check your connection and try again.");
+    } finally {
+      submit.textContent = original;
+      refreshButton();
+    }
+  });
+
+  async function loadStatus() {
+    try {
+      const [health, models] = await Promise.all([
+        fetch(`${API}/health`).then((r) => r.json()),
+        fetch(`${API}/models`).then((r) => r.json()),
+      ]);
+      maxMb = health.max_upload_size_mb || 8;
+      $("drop-hint").textContent = `JPG, PNG, BMP or WEBP, up to ${maxMb} MB`;
+      authRequired = !!health.auth_required;
+      show($("code-field"), authRequired);
+      if (health.keep_uploads) {
+        $("storage-note").textContent = "This server keeps a copy of uploaded photos.";
+      }
+      const validation = health.image_validation !== false;
+      if (!validation) {
+        $("groq-note").textContent = "Automatic checking that the photo shows teeth is turned off, so the model will classify any image. It is not sent to third parties.";
+        show($("groq-consent"), false);
+      }
+      modelReady = !!health.model_loaded && (!validation || !!health.groq_configured);
+      if (!health.model_loaded) {
+        $("model-warning").textContent = "The model is not loaded on this server, so predictions are unavailable right now.";
+        show($("model-warning"), true);
+      } else if (validation && !health.groq_configured) {
+        $("model-warning").textContent = "Image checking is not configured on this server (missing Groq key), so predictions are unavailable.";
+        show($("model-warning"), true);
+      }
+      const m = Array.isArray(models) ? models[0] : null;
+      if (m && m.metrics && typeof m.metrics.test_accuracy === "number") {
+        const samples = m.test_samples ? ` on ${m.test_samples} held-out test images` : "";
+        $("model-info").textContent =
+          `Model: ${m.architecture || m.name}. Test accuracy ${pct(m.metrics.test_accuracy)}` +
+          `, macro F1 ${pct(m.metrics.f1_macro)}${samples}.`;
+      } else if (m) {
+        $("model-info").textContent = `Model: ${m.name}. No evaluation results available.`;
+      }
+    } catch {
+      $("model-info").textContent = "Could not load model information.";
+    }
+    refreshButton();
+  }
+  loadStatus();
+})();
+</script>
+</body>
+</html>

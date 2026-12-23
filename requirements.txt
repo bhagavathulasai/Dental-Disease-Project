@@ -1,0 +1,18 @@
+# Pinned to the versions the model was trained and tested with.
+tensorflow==2.21.0
+keras==3.15.1
+h5py==3.14.0
+numpy==2.4.6
+# Headless build: no GUI libraries, so it works in slim Docker images and servers.
+opencv-python-headless==5.0.0.93
+scikit-learn==1.9.1
+Pillow==13.0.0
+fastapi==0.162.0
+uvicorn==0.54.0
+python-multipart==0.0.33
+Werkzeug==3.1.9
+sqlalchemy==2.1.6
+psycopg[binary]==3.3.6
+alembic==1.20.1
+groq==1.7.0
+python-dotenv==1.2.4

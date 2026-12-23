@@ -1,0 +1,24 @@
+﻿.git
+.gitignore
+.venv
+__pycache__
+.pytest_cache
+.ruff_cache
+.vscode
+*.pyc
+*.pyo
+*.pyd
+*.log
+.env
+.env.*
+storage/uploads/*
+storage/secure/*
+models/*
+artifacts/
+Data set/
+static/uploads/*
+uploads/*
+dist/
+storage/
+*.ipynb
+tests/
