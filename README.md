@@ -39,7 +39,8 @@ of the five classes, and a warning when the model is unsure (below 60%).
 | `artifacts/efficientnet/` | Metrics, Grad-CAM image and model metadata from the current model. The `.keras` model file itself is not in Git. |
 | `Source code.ipynb` | The original exploratory notebook; `train_pipeline.py` replaces it. |
 | `web/` | Browser-only version of the page for the free online demo; the model runs in the visitor's browser. |
-| `scripts/build_static_site.py` | Builds `dist/hf-static/`, the folder you upload to a free Hugging Face Static Space. |
+| `scripts/build_static_site.py` | Builds `dist/hf-static/`, the folder you upload to any free static host. |
+| `scripts/train_validator.py` | Trains the small "is this teeth or a mouth?" model used by the browser version. |
 | `scripts/export_onnx.py` | Converts the `.keras` model to `.onnx` for the browser and checks both give the same results. |
 | `scripts/build_space.py` | Builds a Docker bundle of the full server (for paid or other hosts). |
 | `tests/` | Automated tests. |
@@ -142,7 +143,7 @@ converted to ONNX and runs inside the visitor's browser with ONNX Runtime Web.
 | --- | --- | --- |
 | Where the model runs | Visitor's browser | Server |
 | Photo leaves the device | No | Yes, to the server and to Groq |
-| "Is this a teeth photo?" check | No: a warning asks for teeth photos only | Yes, with Groq |
+| "Is this a teeth photo?" check | Yes, with a small built-in model (no API key) | Yes, with Groq (key stays in `.env`) |
 | Access codes and rate limits | Not needed | Yes |
 | Cost | Free, never sleeps | Needs a host with at least 1 GB RAM |
 
@@ -159,13 +160,14 @@ In VS Code's terminal, from the project folder:
 python scripts/build_static_site.py
 ```
 
-This creates `dist/hf-static/` (about 32 MB) with 7 files:
+This creates `dist/hf-static/` (about 45 MB) with 8 files:
 
 | File | What it is |
 | --- | --- |
 | `index.html`, `classifier.js` | The page and the code that runs the model |
 | `model.onnx` | The trained model in browser format (made from the `.keras` file) |
-| `model.json` | Class names, image size and test results |
+| `validator.onnx` | The model that rejects photos not showing teeth or a mouth |
+| `model.json` | Class names, image sizes, check threshold and test results |
 | `vendor/ort.bundle.min.js`, `vendor/ort-wasm-simd-threaded.wasm` | ONNX Runtime Web, which runs the model |
 | `README.md` | Settings Hugging Face reads (the `sdk: static` header) |
 
@@ -195,8 +197,8 @@ since browsers block loading the model from a plain file.
 1. In the Space, open the **Files** tab.
 2. Click **+ Contribute** → **Upload files**.
 3. Open `dist\hf-static` in File Explorer, select **everything inside it**
-   (`index.html`, `classifier.js`, `model.json`, `model.onnx`, `README.md` and
-   the `vendor` folder), and drag them onto the upload area. Upload the
+   (`index.html`, `classifier.js`, `model.json`, `model.onnx`, `validator.onnx`,
+   `README.md` and the `vendor` folder), and drag them onto the upload area. Upload the
    contents, not the `hf-static` folder itself. When asked whether to replace
    the existing `README.md` and `index.html`, say yes.
 4. Write a commit message such as `Add DentalVision app` and click
@@ -221,7 +223,7 @@ since browsers block loading the model from a plain file.
 ### Step 4: Open and test it
 
 Open the **App** tab, or `https://<your-username>-dentalvision.hf.space`. Wait
-for "Model ready" (the first visit downloads about 32 MB), tick the box, choose
+for "Model ready" (the first visit downloads about 45 MB), tick the box, choose
 a photo from `Data set/` and click **Analyse image**. Also try it on your phone.
 
 If the page says the model could not be loaded, check that every file from
@@ -307,6 +309,6 @@ CI runs both on every push (`.github/workflows/ci.yml`).
 - Educational prototype; not tested on real-world or clinical photos.
 - The server version sends uploads to Groq for the teeth check, so don't upload
   identifiable patient photos.
-- The online (browser) version has no teeth check: it classifies any image, so
-  results for non-dental photos are meaningless.
+- The online (browser) version's teeth check is a small model and can be wrong
+  in both directions, for example on drawings, dental models or faces.
 - Accuracy is measured on images from the same dataset it was trained on.

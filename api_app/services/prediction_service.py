@@ -84,7 +84,8 @@ class PredictionService:
             validation_result = self.image_validation_service.validate_image_bytes(contents)
             if not validation_result.get("is_teeth", False):
                 raise ValueError(
-                    "Non-dental image detected. Please upload an image containing visible teeth or oral structures."
+                    "Non-dental image detected. Please upload an image containing visible "
+                    "teeth or oral structures."
                 )
         else:
             validation_result = {"skipped": True}

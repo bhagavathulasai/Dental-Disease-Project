@@ -1,10 +1,10 @@
-"""Build the browser-only version of DentalVision for a free Hugging Face Static Space.
+"""Build the browser-only version of DentalVision for any free static host.
 
 Usage:
     python scripts/build_static_site.py
 
-Creates dist/hf-static/ containing the web page, the model in ONNX format and the
-ONNX Runtime Web files. Upload the contents of that folder to the Space.
+Creates dist/hf-static/ containing the web page, both models in ONNX format and the
+ONNX Runtime Web files. It needs no server code, API key or other secret.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODEL = ROOT / "artifacts/efficientnet/models/EfficientNetB0_trained.keras"
+DEFAULT_VALIDATOR = ROOT / "artifacts/validator/validator.onnx"
 DEFAULT_OUTPUT = ROOT / "dist/hf-static"
 
 ORT_VERSION = "1.31.1"
@@ -49,8 +50,9 @@ short_description: Educational dental image classifier
 An educational prototype that suggests which of five oral conditions a photo most
 resembles: calculus, dental caries, gingivitis, hypodontia or mouth ulcer.
 
-The model (EfficientNetB0) runs entirely in your browser with ONNX Runtime Web, so
-photos never leave your device. **Not a medical device and not a diagnosis.**
+A first model rejects photos that do not show teeth or a mouth; a second one
+(EfficientNetB0) classifies the rest. Both run entirely in your browser with ONNX
+Runtime Web, so photos never leave your device. **Not a medical device and not a diagnosis.**
 """
 
 
@@ -68,7 +70,9 @@ def ort_package(cache_dir: Path) -> bytes:
     return data
 
 
-def build(model: Path, output: Path) -> None:
+def build(model: Path, validator: Path, output: Path) -> None:
+    if not validator.exists():
+        raise SystemExit(f"{validator} is missing. Create it with scripts/train_validator.py.")
     onnx_path = model.with_suffix(".onnx")
     if not onnx_path.exists():
         sys.path.insert(0, str(ROOT / "scripts"))
@@ -80,6 +84,8 @@ def build(model: Path, output: Path) -> None:
     model_info = {key: meta[key] for key in ("model_name", "class_names", "image_size")}
     model_info["metrics"] = meta.get("metrics", {})
     model_info["test_samples"] = meta.get("test_samples")
+    check = json.loads(validator.with_suffix(".meta.json").read_text(encoding="utf-8"))
+    model_info["validator"] = {key: check[key] for key in ("image_size", "threshold")}
 
     if output.exists():
         shutil.rmtree(output)
@@ -89,6 +95,7 @@ def build(model: Path, output: Path) -> None:
     for name in ("index.html", "classifier.js"):
         shutil.copy2(ROOT / "web" / name, output / name)
     shutil.copy2(onnx_path, output / "model.onnx")
+    shutil.copy2(validator, output / "validator.onnx")
     (output / "model.json").write_text(json.dumps(model_info, indent=2), encoding="utf-8")
     (output / "README.md").write_text(SPACE_README, encoding="utf-8")
 
@@ -106,9 +113,10 @@ def build(model: Path, output: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", type=Path, default=DEFAULT_MODEL)
+    parser.add_argument("--validator", type=Path, default=DEFAULT_VALIDATOR)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
-    build(args.model, args.output)
+    build(args.model, args.validator, args.output)
 
 
 if __name__ == "__main__":

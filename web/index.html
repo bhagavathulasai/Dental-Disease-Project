@@ -79,10 +79,10 @@
     <ul>
       <li><strong>Not a diagnosis.</strong> This is a student research prototype. Its answers can be
         wrong. See a dentist about any concern.</li>
-      <li><strong>Your photo stays on your device.</strong> The model runs inside your browser; the
+      <li><strong>Your photo stays on your device.</strong> Both models run inside your browser; the
         image is not uploaded anywhere.</li>
-      <li><strong>Only use close-up photos of teeth or gums.</strong> The model always picks one of the
-        five conditions, even for unrelated pictures, so other photos give meaningless results.</li>
+      <li><strong>Only use close-up photos of teeth, gums or the inside of a mouth.</strong> Each
+        photo is checked first, and unrelated pictures are rejected. The check can make mistakes.</li>
     </ul>
   </section>
 
@@ -122,7 +122,7 @@
 </main>
 
 <script type="module">
-import { loadModel, classify } from "./classifier.js";
+import { loadModel, analyse } from "./classifier.js";
 
 const MAX_MB = 15;
 const $ = (id) => document.getElementById(id);
@@ -133,7 +133,9 @@ let selectedFile = null, modelReady = false;
 function show(el, on) { el.classList.toggle("hidden", !on); }
 function setError(message) { $("error").textContent = message || ""; show($("error"), !!message); }
 function pct(x) { return (x * 100).toFixed(1) + "%"; }
-function refreshButton() { submit.disabled = !(selectedFile && consent.checked && modelReady); }
+function refreshButton() {
+  submit.disabled = !(selectedFile && consent.checked && modelReady);
+}
 
 function pickFile(file) {
   setError("");
@@ -195,7 +197,12 @@ $("form").addEventListener("submit", async (e) => {
   submit.disabled = true;
   submit.innerHTML = '<span class="spinner" aria-hidden="true"></span>Analysing…';
   try {
-    renderResult(await classify(selectedFile));
+    const result = await analyse(selectedFile);
+    if (!result.isDental) {
+      setError("This does not look like a dental photo. Please upload a clear, close-up photo of teeth, gums or the inside of a mouth.");
+      return;
+    }
+    renderResult(result);
   } catch (err) {
     console.error(err);
     setError("This image could not be read. Try a different JPG or PNG file.");

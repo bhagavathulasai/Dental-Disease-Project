@@ -1,4 +1,5 @@
-// Runs the DentalVision model in the browser with ONNX Runtime Web.
+// Runs the DentalVision models in the browser with ONNX Runtime Web: first a check that the
+// photo shows teeth or a mouth, then the disease classifier. No server or API key is involved.
 // The photo is processed on this device and never uploaded anywhere.
 import * as ort from "./vendor/ort.bundle.min.js";
 
@@ -10,15 +11,19 @@ ort.env.wasm.numThreads = 1; // Static hosting is not cross-origin isolated, so 
 
 export const LOW_CONFIDENCE = 0.6;
 
-let session = null;
+let session = null; // disease classifier
+let validator = null; // "is this a dental photo?" check
 let info = null;
 
-/** Load model.json (labels, input size, test results) and model.onnx. */
+/** Load model.json (labels, input sizes, threshold, test results) and both models. */
 export async function loadModel(onProgress = () => {}) {
   if (session) return info;
   info = await (await fetch(new URL("./model.json", import.meta.url))).json();
-  const bytes = await download(new URL("./model.onnx", import.meta.url), onProgress);
-  session = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
+  const options = { executionProviders: ["wasm"] };
+  const check = await download(new URL("./validator.onnx", import.meta.url), (f) => onProgress(f * 0.4));
+  validator = await ort.InferenceSession.create(check, options);
+  const bytes = await download(new URL("./model.onnx", import.meta.url), (f) => onProgress(0.4 + f * 0.6));
+  session = await ort.InferenceSession.create(bytes, options);
   return info;
 }
 
@@ -43,9 +48,12 @@ async function download(url, onProgress) {
   return bytes;
 }
 
-/** Classify an image File or Blob. Returns label, confidence and all probabilities. */
-export async function classify(blob) {
-  if (!session) throw new Error("The model is not loaded yet.");
+/**
+ * Check and classify an image File or Blob. Returns { isDental: false, dentalScore } for
+ * unrelated photos; otherwise also the label, confidence and all probabilities.
+ */
+export async function analyse(blob) {
+  if (!session || !validator) throw new Error("The model is not loaded yet.");
   const bitmap = await createImageBitmap(blob, { imageOrientation: "from-image" });
   const canvas = document.createElement("canvas");
   canvas.width = bitmap.width;
@@ -54,10 +62,21 @@ export async function classify(blob) {
   context.drawImage(bitmap, 0, 0);
   bitmap.close();
   const rgba = context.getImageData(0, 0, canvas.width, canvas.height).data;
-  return classifyPixels(rgba, canvas.width, canvas.height);
+  const dentalScore = await dentalScorePixels(rgba, canvas.width, canvas.height);
+  if (!(dentalScore >= info.validator.threshold)) return { isDental: false, dentalScore };
+  const result = await classifyPixels(rgba, canvas.width, canvas.height);
+  return { isDental: true, dentalScore, ...result };
 }
 
-/** Classify raw RGBA pixels (used by classify and by the tests). */
+/** Probability (0 to 1) that raw RGBA pixels show teeth or the inside of a mouth. */
+async function dentalScorePixels(rgba, width, height) {
+  const [outH, outW] = info.validator.image_size;
+  const tensor = new ort.Tensor("float32", preprocess(rgba, width, height, outW, outH), [1, outH, outW, 3]);
+  const output = await validator.run({ [validator.inputNames[0]]: tensor });
+  return output[validator.outputNames[0]].data[0];
+}
+
+/** Classify raw RGBA pixels, without the dental check. */
 export async function classifyPixels(rgba, width, height) {
   const [outH, outW] = info.image_size;
   const input = preprocess(rgba, width, height, outW, outH);

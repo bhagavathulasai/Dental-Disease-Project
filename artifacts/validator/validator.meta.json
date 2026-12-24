@@ -1,0 +1,14 @@
+{
+  "model_name": "MobileNetV3Large + logistic head",
+  "image_size": [
+    224,
+    224
+  ],
+  "threshold": 0.5,
+  "metrics": {
+    "dental_accepted": 1.0,
+    "ordinary_rejected": 0.9983333333333333,
+    "dental_test_images": 559,
+    "ordinary_test_images": 1200
+  }
+}
