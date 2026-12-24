@@ -108,6 +108,7 @@ def test_non_teeth_image_is_rejected(fakes) -> None:
     validator.is_teeth = False
     response = _post()
     assert response.status_code == 400
+    assert "Non-dental image detected" in response.json()["detail"]
     assert model.calls == 0
 
 
