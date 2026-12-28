@@ -5,8 +5,7 @@ five conditions: **Calculus, Dental Caries, Gingivitis, Hypodontia and Mouth
 Ulcer**. It includes a training pipeline, a FastAPI server, and an upload web
 page with probability bars.
 
-> This is a student research project, **not a medical device and not a
-> diagnosis**. Do not use it for health decisions.
+
 
 ## How it works
 
